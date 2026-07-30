@@ -51,8 +51,14 @@ function signedHeaders(): Headers {
 
 class SyntheticHydrator implements GmailHydrator {
   calls = 0;
-  async getMessage(): Promise<typeof payload.data> {
+  inputs: Array<{ userId: string; accountId: string; externalId: string }> = [];
+  async getMessage(
+    userId: string,
+    accountId: string,
+    externalId: string,
+  ): Promise<typeof payload.data> {
     this.calls += 1;
+    this.inputs.push({ userId, accountId, externalId });
     return payload.data;
   }
 }
@@ -106,7 +112,18 @@ describe("Composio Gmail to GBrain vertical slice", () => {
         now: new Date("2026-07-30T12:00:30Z"),
       }),
     ).toEqual({ status: "accepted" });
+    expect(eventLedger.nextDeliverable()).toMatchObject({
+      userId: "user-synthetic-1",
+      accountId: "ca-synthetic-1",
+    });
     expect(await worker.runOnce()).toEqual({ status: "committed" });
+    expect(hydrator.inputs).toEqual([
+      {
+        userId: "user-synthetic-1",
+        accountId: "ca-synthetic-1",
+        externalId: "gmail-message-1",
+      },
+    ]);
     expect(sink.records).toHaveLength(1);
     expect(sink.records[0]).toMatchObject({
       externalId: "gmail-message-1",

@@ -12,7 +12,11 @@ import {
 } from "./normalize";
 
 export interface GmailHydrator {
-  getMessage(accountId: string, externalId: string): Promise<GmailMessage>;
+  getMessage(
+    userId: string,
+    accountId: string,
+    externalId: string,
+  ): Promise<GmailMessage>;
 }
 
 export interface RecordSink {
@@ -72,6 +76,7 @@ export class ComposioGmailIngress {
       eventId: payload.id,
       connectorId: "composio-gmail",
       accountId: payload.metadata.connected_account_id,
+      userId: payload.metadata.user_id,
       targetSourceId,
       objectType: "gmail-message",
       externalId,
@@ -124,6 +129,7 @@ export class GmailDeliveryWorker {
       const sink = this.#sinks.get(event.targetSourceId);
       if (sink === undefined) throw new Error("sink_missing");
       const message = await this.#hydrator.getMessage(
+        event.userId,
         event.accountId,
         event.externalId,
       );

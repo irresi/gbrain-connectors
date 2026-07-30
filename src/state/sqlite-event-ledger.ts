@@ -5,6 +5,7 @@ export type EventEnvelope = {
   eventId: string;
   connectorId: string;
   accountId: string;
+  userId: string;
   targetSourceId: string;
   objectType: string;
   externalId: string;
@@ -33,6 +34,7 @@ type EventRow = {
   event_id: string;
   connector_id: string;
   account_id: string;
+  user_id: string;
   target_source_id: string;
   object_type: string;
   external_id: string;
@@ -59,6 +61,7 @@ export class SqliteEventLedger {
         event_id TEXT PRIMARY KEY,
         connector_id TEXT NOT NULL,
         account_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
         target_source_id TEXT NOT NULL,
         object_type TEXT NOT NULL,
         external_id TEXT NOT NULL,
@@ -73,6 +76,7 @@ export class SqliteEventLedger {
         updated_at TEXT NOT NULL
       );
     `);
+    this.#upgradeLegacySchemaOrFail();
     if (path !== ":memory:") {
       for (const suffix of ["", "-shm", "-wal"]) {
         const databasePath = `${path}${suffix}`;
@@ -81,20 +85,40 @@ export class SqliteEventLedger {
     }
   }
 
+  #upgradeLegacySchemaOrFail(): void {
+    const columns = this.#database
+      .query("PRAGMA table_info(inbox_events)")
+      .all() as Array<{ name: string }>;
+    if (columns.some((column) => column.name === "user_id")) return;
+
+    const row = this.#database
+      .query("SELECT COUNT(*) AS count FROM inbox_events")
+      .get() as { count: number };
+    if (row.count > 0) {
+      this.#database.close();
+      this.#closed = true;
+      throw new Error("state_schema_upgrade_required:user_id");
+    }
+    this.#database.exec(
+      "ALTER TABLE inbox_events ADD COLUMN user_id TEXT NOT NULL DEFAULT ''",
+    );
+  }
+
   accept(envelope: EventEnvelope): Admission {
     const now = new Date().toISOString();
     return this.#database.transaction(() => {
       const insert = this.#database
         .query(`
           INSERT OR IGNORE INTO inbox_events (
-            event_id, connector_id, account_id, target_source_id, object_type, external_id,
+            event_id, connector_id, account_id, user_id, target_source_id, object_type, external_id,
             observed_at, payload_digest, state, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
         `)
         .run(
           envelope.eventId,
           envelope.connectorId,
           envelope.accountId,
+          envelope.userId,
           envelope.targetSourceId,
           envelope.objectType,
           envelope.externalId,
@@ -226,6 +250,7 @@ function fromRow(row: EventRow): LedgerEvent {
     eventId: row.event_id,
     connectorId: row.connector_id,
     accountId: row.account_id,
+    userId: row.user_id,
     targetSourceId: row.target_source_id,
     objectType: row.object_type,
     externalId: row.external_id,

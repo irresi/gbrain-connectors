@@ -1,5 +1,6 @@
+import { Database } from "bun:sqlite";
 import { afterEach, describe, expect, test } from "bun:test";
-import { statSync } from "node:fs";
+import { rmSync, statSync } from "node:fs";
 import { SqliteEventLedger } from "../../src/state/sqlite-event-ledger";
 
 const ledgers: SqliteEventLedger[] = [];
@@ -14,10 +15,45 @@ function createLedger(): SqliteEventLedger {
   return ledger;
 }
 
+function createLegacyLedger(path: string, withPendingRow: boolean): void {
+  const database = new Database(path, { create: true });
+  database.exec(`
+    CREATE TABLE inbox_events (
+      event_id TEXT PRIMARY KEY,
+      connector_id TEXT NOT NULL,
+      account_id TEXT NOT NULL,
+      target_source_id TEXT NOT NULL,
+      object_type TEXT NOT NULL,
+      external_id TEXT NOT NULL,
+      observed_at TEXT NOT NULL,
+      payload_digest TEXT NOT NULL,
+      state TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      failure_code TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
+  if (withPendingRow) {
+    database
+      .query(`
+        INSERT INTO inbox_events VALUES (
+          'legacy-event', 'composio-gmail', 'legacy-account', 'career-email',
+          'gmail-message', 'legacy-message', '2026-07-30T12:00:00.000Z',
+          'legacy-digest', 'pending', 0, NULL,
+          '2026-07-30T12:00:00.000Z', '2026-07-30T12:00:00.000Z'
+        )
+      `)
+      .run();
+  }
+  database.close();
+}
+
 const envelope = {
   eventId: "evt-1",
   connectorId: "composio-gmail",
   accountId: "account-a",
+  userId: "user-a",
   targetSourceId: "career-email",
   objectType: "gmail-message",
   externalId: "message-1",
@@ -52,6 +88,28 @@ describe("SQLite event ledger", () => {
     expect(event).toMatchObject(envelope);
     expect(event).not.toHaveProperty("payload");
     expect(event).not.toHaveProperty("rawBody");
+  });
+
+  test("upgrades an empty pre-user-id database before admission", () => {
+    const path = `${process.env.TMPDIR ?? "/tmp"}/gbrain-connectors-empty-legacy-${crypto.randomUUID()}.db`;
+    createLegacyLedger(path, false);
+    const ledger = new SqliteEventLedger(path);
+    ledgers.push(ledger);
+
+    expect(ledger.accept(envelope)).toEqual({ status: "accepted" });
+    expect(ledger.nextDeliverable()).toMatchObject({ userId: "user-a" });
+
+    ledger.deleteDatabase();
+  });
+
+  test("fails closed when legacy queued events lack a Composio user id", () => {
+    const path = `${process.env.TMPDIR ?? "/tmp"}/gbrain-connectors-populated-legacy-${crypto.randomUUID()}.db`;
+    createLegacyLedger(path, true);
+
+    expect(() => new SqliteEventLedger(path)).toThrow(
+      "state_schema_upgrade_required:user_id",
+    );
+    rmSync(path, { force: true });
   });
 
   test("makes retryable failures deliverable after a process restart", () => {
