@@ -3,6 +3,8 @@ import type { GmailMessage } from "./normalize";
 import type { GmailHydrator } from "./pipeline";
 
 const GMAIL_TOOL = "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID";
+// Composio's authenticated tools API reports this as Gmail's published version;
+// the same version passed the bounded read-only live canary documented in README.
 const GMAIL_TOOL_VERSION = "00000000_00";
 
 export interface ComposioToolExecutor {
