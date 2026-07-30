@@ -35,17 +35,47 @@ export class McpGbrainSink {
       slug,
       content: record.markdown,
     });
-    if (isToolError(result)) throw new Error("gbrain_put_failed");
+    if (!isSuccessfulPutPageReceipt(result)) {
+      throw new Error("gbrain_put_failed");
+    }
 
     return { status: "committed", slug };
   }
 }
 
-function isToolError(value: unknown): boolean {
-  return (
-    value !== null &&
-    typeof value === "object" &&
-    "isError" in value &&
-    value.isError === true
-  );
+function isSuccessfulPutPageReceipt(value: unknown): boolean {
+  if (
+    value === null ||
+    typeof value !== "object" ||
+    ("isError" in value && value.isError === true) ||
+    !("content" in value) ||
+    !Array.isArray(value.content)
+  ) {
+    return false;
+  }
+
+  return value.content.some((item) => {
+    if (
+      item === null ||
+      typeof item !== "object" ||
+      !("type" in item) ||
+      item.type !== "text" ||
+      !("text" in item) ||
+      typeof item.text !== "string"
+    ) {
+      return false;
+    }
+    try {
+      const receipt: unknown = JSON.parse(item.text);
+      return (
+        receipt !== null &&
+        typeof receipt === "object" &&
+        "status" in receipt &&
+        (receipt.status === "created_or_updated" ||
+          receipt.status === "skipped")
+      );
+    } catch {
+      return false;
+    }
+  });
 }

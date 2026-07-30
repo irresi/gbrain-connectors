@@ -1,3 +1,4 @@
+import { ComposioWebhookError } from "../connectors/composio/webhook";
 import type { Admission } from "../state/sqlite-event-ledger";
 
 export interface WebhookReceiver {
@@ -82,14 +83,14 @@ async function readLimitedBody(
 }
 
 function isAuthenticationFailure(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
+  if (!(error instanceof ComposioWebhookError)) return false;
   return [
+    "missing_secret",
+    "missing_headers",
+    "stale_timestamp",
     "invalid_signature",
-    "missing_header",
-    "stale_webhook",
     "invalid_timestamp",
-    "missing_webhook_secret",
-  ].some((code) => error.message.startsWith(code));
+  ].includes(error.code);
 }
 
 function json(body: Record<string, string>, status: number): Response {
