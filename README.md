@@ -73,7 +73,7 @@ bun install --frozen-lockfile
 bun run check
 ```
 
-The canonical gate runs Biome, TypeScript, 47 tests including disk-backed upgrade and synthetic E2E coverage, plus a Bun production build.
+The canonical gate runs Biome, TypeScript, 51 tests including disk-backed upgrade and synthetic E2E coverage, plus a Bun production build.
 
 ## Runtime configuration
 
