@@ -14,16 +14,22 @@ Phase 1 turns Composio-connected Gmail messages into source-isolated, provenance
 | Composio V3 webhook signature and replay-window verification | Implemented and synthetically tested |
 | Durable SQLite inbox admission before HTTP acknowledgement | Implemented and synthetically tested |
 | Exact connected-account → GBrain source routing | Implemented; unknown accounts fail closed |
-| Gmail hydration through the pinned Composio tool contract | Implemented with an injected test client; live canary pending |
+| Gmail hydration through the pinned Composio tool contract | Live-verified with the signed user/entity ID plus exact connected account |
 | Metadata-only normalization | Default and synthetically tested |
 | Optional message-body retention | Implemented but opt-in |
-| Source-locked GBrain MCP `put_page` sink | Implemented and synthetically tested; live canary pending |
+| Source-locked GBrain MCP `put_page` sink | Live-verified with source-scoped write, read-back, and search |
 | Duplicate replay, restart recovery, retry, and redacted errors | Synthetically tested |
 | Trigger creation, incremental backfill, and reconciliation | Not implemented |
 | Deletes/tombstones | Not implemented |
 | Calendar or Airbyte | Roadmap only; no placeholder integration |
 
-Do not interpret “implemented” as “deployed.” The first real Gmail/GBrain read-only canary is intentionally held behind a user checkpoint.
+Do not interpret “live-verified” as “deployed.” The canary was bounded and manually invoked; no long-running worker, Composio trigger, or public webhook is running.
+
+### Live canary evidence
+
+On 2026-07-30, an operator-approved metadata-only canary queried at most three matching Gmail messages, hydrated one through Composio, wrote one deterministic page to the isolated `career-email` source, read it back, and found it through GBrain search. No Gmail body was written to GBrain, and no trigger or webhook configuration changed.
+
+The source-scoped post-write read-back passed on GBrain 0.42.67. GBrain 0.42.56 returned a false `Page not found` verification error for the same source-scoped write path. Other GBrain versions have not yet been canary-tested.
 
 ## Reliability boundary
 
@@ -60,14 +66,14 @@ See [SECURITY.md](SECURITY.md) and [docs/threat-model.md](docs/threat-model.md).
 
 ## Development
 
-Requires [Bun](https://bun.sh/) 1.3.14.
+Requires [Bun](https://bun.sh/) 1.3.14. The current live-verified GBrain version is 0.42.67; 0.42.56 is known incompatible with this source-scoped write/read-back path.
 
 ```bash
 bun install --frozen-lockfile
 bun run check
 ```
 
-The canonical gate runs Biome, TypeScript, 45 tests including a disk-backed synthetic E2E, and a Bun production build.
+The canonical gate runs Biome, TypeScript, 47 tests including disk-backed upgrade and synthetic E2E coverage, plus a Bun production build.
 
 ## Runtime configuration
 

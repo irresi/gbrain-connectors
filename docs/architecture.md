@@ -9,6 +9,7 @@ The SQLite inbox persists only the fields needed to rehydrate and route an event
 - provider event ID
 - connector ID
 - connected-account ID
+- Composio user/entity ID required to authorize tool execution
 - target GBrain source ID as resolved at admission time
 - object type and provider-owned object ID
 - observed timestamp
@@ -16,6 +17,8 @@ The SQLite inbox persists only the fields needed to rehydrate and route an event
 - delivery state, attempts, and machine failure code
 
 An exact replay returns `duplicate`. Reusing an event ID with a different digest returns `conflict`. The raw webhook and Gmail body are never columns in the state database.
+
+The user/entity ID was added after the first synthetic slice. An empty legacy database is upgraded in place; a legacy database containing queued rows fails closed with `state_schema_upgrade_required:user_id` because those rows cannot be safely hydrated without their original Composio identity.
 
 ### Canonical record
 

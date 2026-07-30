@@ -35,6 +35,7 @@ describe("Composio Gmail hydrator", () => {
     const hydrator = new ComposioGmailHydrator(executor);
 
     const message = await hydrator.getMessage(
+      "user-synthetic-1",
       "ca-synthetic-1",
       "gmail-message-1",
     );
@@ -43,6 +44,7 @@ describe("Composio Gmail hydrator", () => {
       {
         slug: "GMAIL_FETCH_MESSAGE_BY_MESSAGE_ID",
         input: {
+          userId: "user-synthetic-1",
           connectedAccountId: "ca-synthetic-1",
           version: "00000000_00",
           arguments: { message_id: "gmail-message-1", format: "full" },
@@ -65,7 +67,11 @@ describe("Composio Gmail hydrator", () => {
     const hydrator = new ComposioGmailHydrator(executor);
 
     await expect(
-      hydrator.getMessage("ca-synthetic-1", "gmail-message-1"),
+      hydrator.getMessage(
+        "user-synthetic-1",
+        "ca-synthetic-1",
+        "gmail-message-1",
+      ),
     ).rejects.toThrow("composio_gmail_hydration_failed");
   });
 });

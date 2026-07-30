@@ -17,10 +17,12 @@ export class ComposioGmailHydrator implements GmailHydrator {
   }
 
   async getMessage(
+    userId: string,
     connectedAccountId: string,
     externalId: string,
   ): Promise<GmailMessage> {
     const result = await this.#executor.execute(GMAIL_TOOL, {
+      userId,
       connectedAccountId,
       version: GMAIL_TOOL_VERSION,
       arguments: { message_id: externalId, format: "full" },
