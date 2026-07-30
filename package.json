@@ -1,0 +1,28 @@
+{
+  "name": "gbrain-connectors",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "scripts": {
+    "start": "bun run src/main.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "build": "bun build src/main.ts --outdir dist --target bun",
+    "check": "bun run lint && bun run typecheck && bun run test && bun run build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.1.3",
+    "@types/bun": "1.2.18",
+    "typescript": "5.8.3"
+  },
+  "dependencies": {
+    "@composio/core": "0.14.1",
+    "@modelcontextprotocol/sdk": "1.30.0"
+  },
+  "overrides": {
+    "@hono/node-server": "2.0.12"
+  }
+}
