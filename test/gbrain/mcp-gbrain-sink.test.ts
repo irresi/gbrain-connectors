@@ -8,7 +8,7 @@ import {
 class RecordingClient implements McpToolClient {
   calls: Array<{ name: string; arguments: Record<string, unknown> }> = [];
   result: unknown = {
-    content: [{ type: "text", text: '{"status":"imported"}' }],
+    content: [{ type: "text", text: '{"status":"created_or_updated"}' }],
   };
 
   async callTool(
@@ -76,5 +76,32 @@ describe("MCP GBrain sink", () => {
     const sink = new McpGbrainSink({ client, sourceId: "career-email" });
 
     await expect(sink.upsert(record())).rejects.toThrow("gbrain_put_failed");
+  });
+
+  test("accepts GBrain's idempotent skipped receipt as committed", async () => {
+    const client = new RecordingClient();
+    client.result = {
+      content: [{ type: "text", text: '{"status":"skipped"}' }],
+    };
+    const sink = new McpGbrainSink({ client, sourceId: "career-email" });
+
+    await expect(sink.upsert(record())).resolves.toMatchObject({
+      status: "committed",
+    });
+  });
+
+  test("fails closed on a malformed or undocumented GBrain receipt", async () => {
+    const client = new RecordingClient();
+    const sink = new McpGbrainSink({ client, sourceId: "career-email" });
+
+    for (const result of [
+      {},
+      { content: [] },
+      { content: [{ type: "text", text: "not-json" }] },
+      { content: [{ type: "text", text: '{"status":"imported"}' }] },
+    ]) {
+      client.result = result;
+      await expect(sink.upsert(record())).rejects.toThrow("gbrain_put_failed");
+    }
   });
 });

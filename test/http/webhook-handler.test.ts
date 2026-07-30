@@ -1,4 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import {
+  ComposioWebhookError,
+  type ComposioWebhookErrorCode,
+} from "../../src/connectors/composio/webhook";
 import { createWebhookHandler } from "../../src/http/webhook-handler";
 
 const secret = "never-return-this-secret";
@@ -37,7 +41,7 @@ describe("webhook HTTP handler", () => {
   test("returns a generic authentication error without reflecting secrets or payloads", async () => {
     const handler = createWebhookHandler({
       receive: () => {
-        throw new Error(`invalid_signature ${secret}`);
+        throw new ComposioWebhookError("invalid_signature");
       },
     });
 
@@ -48,6 +52,39 @@ describe("webhook HTTP handler", () => {
     expect(body).toBe('{"error":"invalid_webhook"}');
     expect(body).not.toContain(secret);
     expect(body).not.toContain("private email body");
+  });
+
+  test("classifies every Composio authentication and replay error as unauthorized", async () => {
+    const codes: ComposioWebhookErrorCode[] = [
+      "missing_secret",
+      "missing_headers",
+      "invalid_timestamp",
+      "stale_timestamp",
+      "invalid_signature",
+    ];
+
+    for (const code of codes) {
+      const handler = createWebhookHandler({
+        receive: () => {
+          throw new ComposioWebhookError(code);
+        },
+      });
+      const response = await handler(request());
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ error: "invalid_webhook" });
+    }
+  });
+
+  test("classifies a signed but malformed payload as a bad request", async () => {
+    const handler = createWebhookHandler({
+      receive: () => {
+        throw new ComposioWebhookError("invalid_payload");
+      },
+    });
+
+    const response = await handler(request());
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "rejected_webhook" });
   });
 
   test("rejects oversized bodies before admission", async () => {
